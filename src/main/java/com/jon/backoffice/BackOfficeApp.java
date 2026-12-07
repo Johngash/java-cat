@@ -10,20 +10,25 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
-import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -35,28 +40,76 @@ public class BackOfficeApp extends JFrame {
     private final ProductDao productDao = new ProductDaoJdbc();
     private final SaleDao saleDao = new SaleDaoJdbc();
 
+    private final JTabbedPane tabs = new JTabbedPane();
     private final ProductTableModel productTableModel = new ProductTableModel();
     private final JTable productTable = new JTable(productTableModel);
     private ProductForm productForm;
 
     private final JTextField reportDateField = new JTextField(LocalDate.now().toString(), 12);
     private final JButton runReportButton = new JButton("Run Daily Report");
-    private final JProgressBar reportProgressBar = new JProgressBar();
+    private final JProgressBar reportProgressBar = new JProgressBar(0, 100);
     private final JLabel reportSummaryLabel = new JLabel("Select a date (YYYY-MM-DD) and run report.");
-    private final JTextArea reportTextArea = new JTextArea();
+    private final DefaultTableModel reportTableModel = new DefaultTableModel(
+            new String[]{"Product ID", "Product Name", "Category", "Qty Sold", "Amount (KES)"}, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false;
+        }
+
+        @Override
+        public Class<?> getColumnClass(int columnIndex) {
+            return switch (columnIndex) {
+                case 0, 3 -> Integer.class;
+                case 4 -> Double.class;
+                default -> String.class;
+            };
+        }
+    };
+    private final JTable reportTable = new JTable(reportTableModel);
 
     public BackOfficeApp(boolean exitOnClose) {
         super("Ndagani Agrovet - Back Office (Admin)");
         setDefaultCloseOperation(exitOnClose ? JFrame.EXIT_ON_CLOSE : JFrame.DISPOSE_ON_CLOSE);
-        setSize(940, 640);
+        setSize(960, 660);
         setLocationRelativeTo(null);
 
-        JTabbedPane tabs = new JTabbedPane();
+        setJMenuBar(buildMenuBar(exitOnClose));
         tabs.addTab("Products & Stock", buildProductsTab());
         tabs.addTab("Daily Sales Report", buildReportTab());
         setContentPane(tabs);
 
         loadProductsAsync();
+    }
+
+    private JMenuBar buildMenuBar(boolean exitOnClose) {
+        JMenuBar menuBar = new JMenuBar();
+
+        JMenu fileMenu = new JMenu("File");
+        JMenuItem refreshItem = new JMenuItem("Refresh Products");
+        refreshItem.addActionListener(e -> loadProductsAsync());
+        JMenuItem closeItem = new JMenuItem(exitOnClose ? "Exit" : "Close");
+        closeItem.addActionListener(e -> {
+            if (exitOnClose) {
+                System.exit(0);
+            } else {
+                dispose();
+            }
+        });
+        fileMenu.add(refreshItem);
+        fileMenu.addSeparator();
+        fileMenu.add(closeItem);
+
+        JMenu viewMenu = new JMenu("View");
+        JMenuItem productsTabItem = new JMenuItem("Products & Stock");
+        productsTabItem.addActionListener(e -> tabs.setSelectedIndex(0));
+        JMenuItem reportTabItem = new JMenuItem("Daily Sales Report");
+        reportTabItem.addActionListener(e -> tabs.setSelectedIndex(1));
+        viewMenu.add(productsTabItem);
+        viewMenu.add(reportTabItem);
+
+        menuBar.add(fileMenu);
+        menuBar.add(viewMenu);
+        return menuBar;
     }
 
     private JPanel buildProductsTab() {
@@ -123,6 +176,7 @@ public class BackOfficeApp extends JFrame {
         controls.add(reportDateField);
         controls.add(runReportButton);
 
+        reportProgressBar.setStringPainted(true);
         reportProgressBar.setVisible(false);
         controls.add(reportProgressBar);
         controls.add(reportSummaryLabel);
@@ -130,11 +184,34 @@ public class BackOfficeApp extends JFrame {
         runReportButton.addActionListener(e -> runDailyReport());
         panel.add(controls, BorderLayout.NORTH);
 
-        reportTextArea.setEditable(false);
-        reportTextArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        panel.add(new JScrollPane(reportTextArea), BorderLayout.CENTER);
+        configureReportTable();
+        panel.add(new JScrollPane(reportTable), BorderLayout.CENTER);
 
         return panel;
+    }
+
+    private void configureReportTable() {
+        reportTable.setAutoCreateRowSorter(true);
+        reportTable.setRowHeight(24);
+        reportTable.getColumnModel().getColumn(0).setPreferredWidth(80);
+        reportTable.getColumnModel().getColumn(1).setPreferredWidth(280);
+        reportTable.getColumnModel().getColumn(2).setPreferredWidth(140);
+        reportTable.getColumnModel().getColumn(3).setPreferredWidth(90);
+        reportTable.getColumnModel().getColumn(4).setPreferredWidth(140);
+
+        reportTable.getColumnModel().getColumn(4).setCellRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus,
+                                                           int row, int column) {
+                Object display = value instanceof Number n
+                        ? String.format("KES %,.2f", n.doubleValue())
+                        : value;
+                Component c = super.getTableCellRendererComponent(table, display, isSelected, hasFocus, row, column);
+                setHorizontalAlignment(SwingConstants.RIGHT);
+                return c;
+            }
+        });
     }
 
     private void runDailyReport() {
@@ -148,12 +225,12 @@ public class BackOfficeApp extends JFrame {
         }
 
         runReportButton.setEnabled(false);
-        reportProgressBar.setIndeterminate(true);
+        reportProgressBar.setValue(0);
         reportProgressBar.setVisible(true);
         reportSummaryLabel.setText("Loading sales report...");
 
         new SalesReportWorker(
-                saleDao, date, reportProgressBar, runReportButton, reportSummaryLabel, reportTextArea, this
+                saleDao, date, reportProgressBar, runReportButton, reportSummaryLabel, reportTableModel, this
         ).execute();
     }
 
@@ -179,6 +256,8 @@ public class BackOfficeApp extends JFrame {
 
     /**
      * Opens the Swing Back Office window on the Event Dispatch Thread.
+     *
+     * @param exitOnClose {@code true} when launched standalone; {@code false} when opened from POS
      */
     public static void showWindow(boolean exitOnClose) {
         BackOfficeApp frame = new BackOfficeApp(exitOnClose);

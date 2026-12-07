@@ -37,6 +37,8 @@
                                HBox.hgrow="ALWAYS" onAction="#handleSearch"/>
                     <Button text="Search" onAction="#handleSearch"/>
                     <Button text="Refresh" onAction="#handleRefresh"/>
+                    <ProgressIndicator fx:id="searchProgress" prefWidth="22" prefHeight="22"
+                                       visible="false" managed="false"/>
                 </HBox>
 
                 <TableView fx:id="productTable" VBox.vgrow="ALWAYS">

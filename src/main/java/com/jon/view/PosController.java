@@ -38,6 +38,8 @@ public class PosController {
     @FXML
     private TextField searchField;
     @FXML
+    private ProgressIndicator searchProgress;
+    @FXML
     private TableView<Product> productTable;
     @FXML
     private TableColumn<Product, Number> prodIdCol;
@@ -144,9 +146,40 @@ public class PosController {
             cartErrorLabel.setText("");
         });
 
-        quantityField.textProperty().addListener((obs, o, n) -> clearValidationStyle(quantityField));
+        quantityField.textProperty().addListener((obs, o, n) -> validateQuantityLive());
+        productTable.getSelectionModel().selectedItemProperty().addListener((obs, o, n) -> validateQuantityLive());
         cashTenderedField.textProperty().addListener((obs, o, n) -> clearValidationStyle(cashTenderedField));
         mpesaCodeField.textProperty().addListener((obs, o, n) -> clearValidationStyle(mpesaCodeField));
+    }
+
+    private void validateQuantityLive() {
+        String raw = quantityField.getText() != null ? quantityField.getText().trim() : "";
+        int qty;
+        try {
+            qty = Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            if (!quantityField.getStyleClass().contains(INVALID_CLASS)) {
+                quantityField.getStyleClass().add(INVALID_CLASS);
+            }
+            return;
+        }
+        if (qty <= 0) {
+            if (!quantityField.getStyleClass().contains(INVALID_CLASS)) {
+                quantityField.getStyleClass().add(INVALID_CLASS);
+            }
+            return;
+        }
+        Product selected = productTable.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            int inCart = viewModel.getQuantityInCart(selected.getProductId());
+            if (qty + inCart > selected.getStock()) {
+                if (!quantityField.getStyleClass().contains(INVALID_CLASS)) {
+                    quantityField.getStyleClass().add(INVALID_CLASS);
+                }
+                return;
+            }
+        }
+        clearValidationStyle(quantityField);
     }
 
     @FXML
@@ -168,18 +201,33 @@ public class PosController {
     }
 
     private void loadProductsAsync(String query) {
+        setSearchBusy(true);
         Task<List<Product>> task = new Task<>() {
             @Override
             protected List<Product> call() throws Exception {
                 return viewModel.fetchProducts(query);
             }
         };
-        task.setOnSucceeded(e -> viewModel.setProducts(task.getValue()));
-        task.setOnFailed(e -> showErrorAlert("Database Error", "Could not load products", task.getException()));
+        task.setOnSucceeded(e -> {
+            setSearchBusy(false);
+            viewModel.setProducts(task.getValue());
+            validateQuantityLive();
+        });
+        task.setOnFailed(e -> {
+            setSearchBusy(false);
+            showErrorAlert("Database Error", "Could not load products", task.getException());
+        });
 
         Thread worker = new Thread(task, "load-products-thread");
         worker.setDaemon(true);
         worker.start();
+    }
+
+    private void setSearchBusy(boolean busy) {
+        if (searchProgress != null) {
+            searchProgress.setVisible(busy);
+            searchProgress.setManaged(busy);
+        }
     }
 
     @FXML

@@ -20,8 +20,13 @@ public class HeadOfficeServiceImpl extends UnicastRemoteObject implements HeadOf
             new PriceUpdate(6, "DAP Fertilizer 50kg", 4650.00),
             new PriceUpdate(14, "Oxytetracycline 20% Injection 100ml", 950.00)
     );
-    private final Map<LocalDate, Double> submittedTotals = new ConcurrentHashMap<>();
+    private final Map<String, Double> submittedTotals = new ConcurrentHashMap<>();
 
+    /**
+     * Exports this service object on an anonymous RMI port.
+     *
+     * @throws RemoteException if object export fails
+     */
     public HeadOfficeServiceImpl() throws RemoteException {
         super();
     }
@@ -33,12 +38,19 @@ public class HeadOfficeServiceImpl extends UnicastRemoteObject implements HeadOf
     }
 
     @Override
-    public void submitDailyTotal(LocalDate date, double total) throws RemoteException {
-        submittedTotals.put(date, total);
-        System.out.printf("[HeadOffice] Received daily total for %s: KES %,.2f%n", date, total);
+    public void submitDailyTotal(String branchCode, LocalDate date, double total) throws RemoteException {
+        String key = branchCode + ":" + date;
+        submittedTotals.put(key, total);
+        System.out.printf("[HeadOffice] Branch %s reported daily total for %s: KES %,.2f%n",
+                branchCode, date, total);
     }
 
-    public Map<LocalDate, Double> getSubmittedTotals() {
+    /**
+     * Returns an unmodifiable snapshot of submitted branch daily totals.
+     *
+     * @return map keyed by {@code branchCode:date}
+     */
+    public Map<String, Double> getSubmittedTotals() {
         return Map.copyOf(submittedTotals);
     }
 }

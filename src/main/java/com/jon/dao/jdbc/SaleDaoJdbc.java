@@ -2,6 +2,7 @@ package com.jon.dao.jdbc;
 
 import com.jon.dao.InsufficientStockException;
 import com.jon.dao.SaleDao;
+import com.jon.model.ProductSalesSummary;
 import com.jon.model.Sale;
 import com.jon.model.SaleItem;
 import com.jon.util.DBConnection;
@@ -204,6 +205,40 @@ public class SaleDaoJdbc implements SaleDao {
         }
 
         return new ArrayList<>(salesById.values());
+    }
+
+    @Override
+    public List<ProductSalesSummary> findProductSalesByDate(LocalDate date) throws SQLException {
+        if (date == null) {
+            throw new IllegalArgumentException("date must not be null");
+        }
+        String sql = "SELECT p.product_id, p.name, p.category, "
+                + "SUM(si.quantity) AS qty_sold, SUM(si.line_total) AS amount_sold "
+                + "FROM sale_items si "
+                + "JOIN sales s ON si.sale_id = s.sale_id "
+                + "JOIN products p ON si.product_id = p.product_id "
+                + "WHERE s.sale_time >= ? AND s.sale_time < ? "
+                + "GROUP BY p.product_id, p.name, p.category "
+                + "ORDER BY amount_sold DESC, p.name ASC";
+
+        List<ProductSalesSummary> rows = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setTimestamp(1, Timestamp.valueOf(date.atStartOfDay()));
+            stmt.setTimestamp(2, Timestamp.valueOf(date.plusDays(1).atStartOfDay()));
+            try (ResultSet rs = stmt.executeQuery()) {
+                while (rs.next()) {
+                    rows.add(new ProductSalesSummary(
+                            rs.getInt("product_id"),
+                            rs.getString("name"),
+                            rs.getString("category"),
+                            rs.getInt("qty_sold"),
+                            rs.getBigDecimal("amount_sold").doubleValue()
+                    ));
+                }
+            }
+        }
+        return rows;
     }
 
     @Override

@@ -1,16 +1,59 @@
 # Ndagani Agrovet POS
 
-Desktop Point of Sale, Swing Back Office, and Java RMI Head Office synchronization system for **Ndagani Agrovet**, backed by a shared MariaDB/MySQL database (`ndagani_pos`).
+Desktop Point of Sale, Swing Back Office, and Java RMI Head Office synchronization system for **Ndagani Agrovet**, backed by a shared MySQL/MariaDB database (`ndagani_pos`).
 
-## Architecture
+## Architecture Diagram
 
-- **Models (`com.jon.model`):** `User`, `Role`, `Product`, `Sale`, `SaleItem`, immutable `Receipt`, and immutable `Serializable` `PriceUpdate`.
+```
++-----------------------+      +------------------------+
+|  JavaFX POS Client    |      |   Swing Back Office    |
+|  (MVVM, FXML, Tasks)  |      | (Admin: CRUD, Reports) |
++-----------+-----------+      +-----------+------------+
+            |                              |
+            |  RMI (port 1099)             |
+            v                              |
++-----------------------+                  |
+| HeadOfficeServer      |                  |
+| (HeadOfficeService)   |                  |
++-----------+-----------+                  |
+            |                              |
+            +--------------+---------------+
+                           |
+                           v
+           +-------------------------------+
+           | Shared DAO Layer (JDBC)       |
+           | UserDao, ProductDao, SaleDao  |
+           | DBConnection (db.properties)  |
+           +---------------+---------------+
+                           |
+                           v
+           +-------------------------------+
+           | MySQL / MariaDB (ndagani_pos) |
+           | users, products,              |
+           | sales, sale_items             |
+           +-------------------------------+
+```
+
+## Architecture Overview
+
+- **Models (`com.jon.model`):** `User`, `Role`, `Product`, `Sale`, `SaleItem`, `ProductSalesSummary`, immutable `Receipt`, and immutable `Serializable` `PriceUpdate`.
 - **Persistence (`com.jon.util`, `com.jon.dao`, `com.jon.dao.jdbc`):** `DBConnection` reads `src/main/resources/db.properties`. `UserDaoJdbc`, `ProductDaoJdbc`, and `SaleDaoJdbc` use parameterized `PreparedStatement` queries. `SaleDaoJdbc.saveSale()` locks product rows (`FOR UPDATE`), checks stock, deducts stock, and inserts into `sales` and `sale_items` within a single JDBC transaction (rolling back on `InsufficientStockException` or SQL errors).
-- **Security (`com.jon.util.PasswordHasher`):** Salted `PBKDF2WithHmacSHA256` password hashing and verification. Login locks out for 30 seconds after 3 consecutive failed attempts.
-- **Payments (`com.jon.payment`):** Abstract `Payment.process(double)` with `CashPayment` (computes change) and `MpesaPayment` (validates a 10-character alphanumeric transaction code).
-- **POS Client (`com.jon.viewmodel`, `com.jon.view`):** JavaFX MVVM (`PosViewModel`, `PosApp`, `Launcher`, `LoginController`, `MainController`, `PosController`) with role-based menus (`CASHIER`, `SUPERVISOR`, `ADMIN`), validated cart quantities (red border on invalid input), observable total, and background `Task` checkout.
-- **Back Office (`com.jon.backoffice`):** Swing application (`BackOfficeApp`, `ProductForm`, `ProductTableModel`, `PriceCellRenderer`, `SalesReportWorker`) featuring `GridBagLayout` inside `BorderLayout`, `KES 1,250.00` price formatting, red highlighting when `stock <= reorderLevel`, and `SwingWorker` daily sales reports.
-- **Head Office RMI (`com.jon.rmi`):** `HeadOfficeServer` exposes `HeadOfficeService` on port `1099`; `SyncService` pulls price updates and submits the day's total in the background, reporting `"Head office offline"` gracefully when unreachable.
+- **Security (`com.jon.util.PasswordHasher`):** Salted `PBKDF2WithHmacSHA256` password hashing and constant-time verification. Login locks out for 30 seconds after 3 consecutive failed attempts.
+- **Payments (`com.jon.payment`):** Abstract `Payment.process(double)` returning an immutable `Receipt`, implemented by `CashPayment` (computes change) and `MpesaPayment` (validates a 10-character alphanumeric transaction code).
+- **POS Client (`com.jon.viewmodel`, `com.jon.view`):** JavaFX MVVM (`PosViewModel`, `PosApp`, `Launcher`, `LoginController`, `MainController`, `PosController`) with role-based menus (`CASHIER`, `SUPERVISOR`, `ADMIN`), live quantity validation (red border via `.invalid-input` CSS), observable cart total, and background `Task`s with `ProgressIndicator`s.
+- **Back Office (`com.jon.backoffice`):** Swing `JFrame` (`BackOfficeApp`, `ProductForm`, `ProductTableModel`, `PriceCellRenderer`, `SalesReportWorker`) featuring a `JMenuBar`, `GridBagLayout` inside `BorderLayout`, `KES 1,250.00` price formatting, red highlighting when `stock <= reorderLevel`, and a per-product daily sales report `JTable` loaded in a `SwingWorker` using `publish()`/`process()` for the `JProgressBar` and `done()` to populate the table.
+- **Head Office RMI (`com.jon.rmi`):** `HeadOfficeServer` exposes `HeadOfficeService` (`getPriceUpdates()` and `submitDailyTotal(String branchCode, LocalDate date, double total)`) on port `1099`; `SyncService` applies price updates via `ProductDao` and submits today's total, displaying `"Head office offline"` gracefully when unreachable.
+
+## Would Hibernate/JPA Suit Better Than Plain JDBC?
+
+For this small, four-table desktop POS (`users`, `products`, `sales`, `sale_items`), **plain JDBC with DAOs is arguably a better fit than Hibernate/JPA**, though JPA becomes attractive if the system grows:
+
+- **Why plain JDBC fits well here:**
+  - **Low startup and memory overhead:** A counter POS and Swing tool start quickly without building a Hibernate `SessionFactory` or scanning entities.
+  - **Explicit transaction and locking control:** In `SaleDaoJdbc.saveSale()`, we need exact row-level locking (`SELECT ... FOR UPDATE`), conditional stock deduction (`UPDATE products SET stock = stock - ? WHERE product_id = ? AND stock >= ?`), and immediate rollback with zero ORM dirty-checking surprises or first-level cache staleness across the separate JavaFX and Swing processes.
+  - **Simple aggregate reporting:** Queries like `findProductSalesByDate()` (`SUM(si.quantity)` / `SUM(si.line_total)` grouped by product) map cleanly to `PreparedStatement` without JPQL/Criteria boilerplate.
+- **When Hibernate/JPA would suit better:**
+  - If the domain expanded to dozens of tables, complex object graphs (suppliers, purchase orders, multi-branch stock transfers, audit trails), or database-agnostic migrations, JPA would eliminate manual `ResultSet` mapping and repetitive CRUD SQL.
 
 ## Database Setup
 
