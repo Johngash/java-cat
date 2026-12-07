@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Menu?>
+<?import javafx.scene.control.MenuBar?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.SeparatorMenuItem?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.jon.view.MainController"
+            fx:id="rootPane"
+            prefWidth="1040"
+            prefHeight="680"
+            stylesheets="@pos.css">
+    <top>
+        <MenuBar>
+            <Menu text="File">
+                <MenuItem text="Logout" onAction="#handleLogout"/>
+                <SeparatorMenuItem/>
+                <MenuItem text="Exit" onAction="#handleExit"/>
+            </Menu>
+            <Menu fx:id="operationsMenu" text="Operations">
+                <MenuItem fx:id="viewStockMenuItem" text="View Stock Levels" onAction="#handleViewStock"/>
+                <MenuItem fx:id="syncHeadOfficeMenuItem" text="Sync with Head Office" onAction="#handleSyncHeadOffice"/>
+                <MenuItem fx:id="openBackOfficeMenuItem" text="Open Back Office" onAction="#handleOpenBackOffice"/>
+            </Menu>
+        </MenuBar>
+    </top>
+
+    <bottom>
+        <HBox styleClass="status-bar" spacing="12" alignment="CENTER_LEFT">
+            <Label fx:id="userStatusLabel" text="Not signed in"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <ProgressIndicator fx:id="syncProgress" prefWidth="18" prefHeight="18" visible="false" managed="false"/>
+            <Label fx:id="syncStatusLabel" text="Ready"/>
+        </HBox>
+    </bottom>
+</BorderPane>

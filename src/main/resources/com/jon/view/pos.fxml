@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.RadioButton?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.ToggleGroup?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/17"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.jon.view.PosController"
+            stylesheets="@pos.css">
+    <padding>
+        <Insets top="12" right="12" bottom="12" left="12"/>
+    </padding>
+
+    <center>
+        <SplitPane dividerPositions="0.56">
+            <!-- Left: Product catalog & search -->
+            <VBox spacing="10">
+                <padding>
+                    <Insets top="4" right="10" bottom="4" left="4"/>
+                </padding>
+                <Label text="Products" styleClass="section-title"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <TextField fx:id="searchField" promptText="Search by product name or category..."
+                               HBox.hgrow="ALWAYS" onAction="#handleSearch"/>
+                    <Button text="Search" onAction="#handleSearch"/>
+                    <Button text="Refresh" onAction="#handleRefresh"/>
+                </HBox>
+
+                <TableView fx:id="productTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="prodIdCol" text="ID" prefWidth="50"/>
+                        <TableColumn fx:id="prodNameCol" text="Product" prefWidth="210"/>
+                        <TableColumn fx:id="prodCategoryCol" text="Category" prefWidth="105"/>
+                        <TableColumn fx:id="prodPriceCol" text="Price" prefWidth="105"/>
+                        <TableColumn fx:id="prodStockCol" text="Stock" prefWidth="65"/>
+                    </columns>
+                </TableView>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Quantity:"/>
+                    <TextField fx:id="quantityField" prefWidth="80" text="1" promptText="Qty" onAction="#handleAddToCart"/>
+                    <Button text="Add to Cart" onAction="#handleAddToCart" styleClass="primary-button"/>
+                    <Label fx:id="cartErrorLabel" styleClass="error-label" wrapText="true" HBox.hgrow="ALWAYS"/>
+                </HBox>
+            </VBox>
+
+            <!-- Right: Cart & Checkout -->
+            <VBox spacing="10">
+                <padding>
+                    <Insets top="4" right="4" bottom="4" left="10"/>
+                </padding>
+                <Label text="Current Cart" styleClass="section-title"/>
+
+                <TableView fx:id="cartTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="cartProductCol" text="Product" prefWidth="175"/>
+                        <TableColumn fx:id="cartPriceCol" text="Unit Price" prefWidth="95"/>
+                        <TableColumn fx:id="cartQtyCol" text="Qty" prefWidth="55"/>
+                        <TableColumn fx:id="cartLineTotalCol" text="Line Total" prefWidth="105"/>
+                    </columns>
+                </TableView>
+
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <Button text="Remove Item" onAction="#handleRemoveItem"/>
+                    <Button text="Clear Cart" onAction="#handleClearCart"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Label text="Total:"/>
+                    <Label fx:id="totalLabel" text="KES 0.00" styleClass="total-label"/>
+                </HBox>
+
+                <Separator/>
+
+                <Label text="Payment" styleClass="section-title"/>
+                <HBox spacing="16" alignment="CENTER_LEFT">
+                    <fx:define>
+                        <ToggleGroup fx:id="paymentMethodGroup"/>
+                    </fx:define>
+                    <RadioButton fx:id="cashRadio" text="Cash" toggleGroup="$paymentMethodGroup" selected="true"/>
+                    <RadioButton fx:id="mpesaRadio" text="M-Pesa" toggleGroup="$paymentMethodGroup"/>
+                </HBox>
+
+                <HBox fx:id="cashInputBox" spacing="8" alignment="CENTER_LEFT">
+                    <Label text="Cash Tendered (KES):" prefWidth="145"/>
+                    <TextField fx:id="cashTenderedField" promptText="e.g. 1000" HBox.hgrow="ALWAYS"/>
+                </HBox>
+
+                <HBox fx:id="mpesaInputBox" spacing="8" alignment="CENTER_LEFT" visible="false" managed="false">
+                    <Label text="M-Pesa Code (10 chars):" prefWidth="145"/>
+                    <TextField fx:id="mpesaCodeField" promptText="e.g. QH71XYZ123" HBox.hgrow="ALWAYS"/>
+                </HBox>
+
+                <HBox spacing="10" alignment="CENTER_RIGHT">
+                    <ProgressIndicator fx:id="checkoutProgress" prefWidth="24" prefHeight="24"
+                                       visible="false" managed="false"/>
+                    <Button fx:id="checkoutButton" text="Checkout" onAction="#handleCheckout"
+                            prefWidth="140" styleClass="primary-button"/>
+                </HBox>
+            </VBox>
+        </SplitPane>
+    </center>
+</BorderPane>
